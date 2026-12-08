@@ -15,11 +15,11 @@ pipeline {
             }
         }
 
-        stage('2 - Build Spring Boot') {
+        stage('2 - Build') {
             steps {
                 dir('backend') {
                     sh 'chmod +x mvnw'
-                    sh './mvnw clean package -DskipTests'
+                    sh './mvnw clean compile -DskipTests'
                 }
             }
         }
@@ -44,7 +44,37 @@ pipeline {
             }
         }
 
-        stage('4 - Docker Build') {
+        stage('4 - SonarQube Analysis') {
+            steps {
+                dir('backend') {
+                    withSonarQubeEnv('SonarQube') {
+                        sh '''
+                            ./mvnw sonar:sonar \
+                            -Dsonar.projectKey=AppGestionDesProjets \
+                            -Dsonar.projectName=AppGestionDesProjets
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('5 - Quality Gate') {
+            steps {
+                timeout(time: 10, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
+        stage('6 - Package') {
+            steps {
+                dir('backend') {
+                    sh './mvnw package -DskipTests'
+                }
+            }
+        }
+
+        stage('7 - Docker Build') {
             steps {
                 sh '''
                     docker build \
@@ -55,7 +85,7 @@ pipeline {
             }
         }
 
-        stage('5 - Docker Push') {
+        stage('8 - Docker Push') {
             steps {
                 withCredentials([
                     usernamePassword(
@@ -78,3 +108,5 @@ pipeline {
         }
     }
 }
+
+
